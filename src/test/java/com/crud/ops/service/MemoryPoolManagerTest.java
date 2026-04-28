@@ -95,15 +95,15 @@ public class MemoryPoolManagerTest {
         MemoryBlock block2 = memoryPoolManager.allocate(100);
         MemoryBlock block3 = memoryPoolManager.allocate(100);
         
-        // Deallocate block1 and block3 (adjacent when released)
+        // Deallocate block1, block2, and block3
         memoryPoolManager.deallocate(block1.getStartAddress());
-        
-        // After deallocating block2, block1 and block3 should coalesce
         memoryPoolManager.deallocate(block2.getStartAddress());
+        memoryPoolManager.deallocate(block3.getStartAddress());
         
         // The free memory should be coalesced into one large block
         double fragmentation = memoryPoolManager.detectFragmentation();
-        assertEquals(0.0, fragmentation, "All free memory should be coalesced");
+        // With coalescing, all 1000 free bytes are in one block, so fragmentation = 0%
+        assertEquals(0.0, fragmentation, 0.01, "All free memory should be coalesced");
     }
 
     @Test
@@ -144,12 +144,15 @@ public class MemoryPoolManagerTest {
 
     @Test
     public void testIsFragmented() {
-        // Create significant fragmentation
+        // Create significant fragmentation by allocating, keeping some, deallocating others
+        MemoryBlock[] blocks = new MemoryBlock[20];
         for (int i = 0; i < 20; i++) {
-            MemoryBlock block = memoryPoolManager.allocate(10);
-            if (i % 2 == 0) {
-                memoryPoolManager.deallocate(block.getStartAddress());
-            }
+            blocks[i] = memoryPoolManager.allocate(40);
+        }
+        
+        // Deallocate every other block to create fragmentation
+        for (int i = 0; i < 20; i += 2) {
+            memoryPoolManager.deallocate(blocks[i].getStartAddress());
         }
         
         boolean isFragmented = memoryPoolManager.isFragmented();

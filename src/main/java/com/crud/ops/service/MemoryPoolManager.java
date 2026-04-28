@@ -150,33 +150,30 @@ public class MemoryPoolManager {
 
     /**
      * Detect fragmentation - calculate fragmentation ratio.
+     * External Fragmentation = (Total Free Memory - Largest Free Block) / Total Free Memory
      * 
      * @return Fragmentation percentage (0-100)
      */
     public double detectFragmentation() {
         lock.readLock().lock();
         try {
-            int freeBlocks = 0;
-            int largestFreeBlock = 0;
-
-            for (MemoryBlock block : memoryBlocks) {
-                if (block.isFree()) {
-                    freeBlocks++;
-                    largestFreeBlock = Math.max(largestFreeBlock, block.getSize());
-                }
-            }
-
-            if (freeBlocks <= 1) {
-                return 0.0; // No fragmentation
-            }
-
-            // Fragmentation ratio = (number of free blocks - 1) / total free memory
             int totalFreeMemory = getTotalAvailableMemory();
             if (totalFreeMemory == 0) {
                 return 0.0;
             }
 
-            return ((double) (freeBlocks - 1) / totalFreeMemory) * 100;
+            int largestFreeBlock = 0;
+            for (MemoryBlock block : memoryBlocks) {
+                if (block.isFree()) {
+                    largestFreeBlock = Math.max(largestFreeBlock, block.getSize());
+                }
+            }
+
+            // External fragmentation = (total free - largest free) / total free * 100
+            // If all free memory is in one block, fragmentation = 0%
+            // If free memory is scattered, fragmentation approaches 100%
+            int fragmentedMemory = totalFreeMemory - largestFreeBlock;
+            return ((double) fragmentedMemory / totalFreeMemory) * 100;
         } finally {
             lock.readLock().unlock();
         }

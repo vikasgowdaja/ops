@@ -109,13 +109,16 @@ public class ResourceAllocatorServiceTest {
 
     @Test
     public void testIsMemoryFragmented() {
-        // Create fragmented memory
-        Resource r1 = resourceAllocatorService.allocateResourceForTask("task-1", 200);
-        resourceAllocatorService.allocateResourceForTask("task-2", 200);
-        Resource r3 = resourceAllocatorService.allocateResourceForTask("task-3", 200);
+        // Create fragmented memory by allocating 10 chunks and releasing alternating ones
+        Resource[] resources = new Resource[10];
+        for (int i = 0; i < 10; i++) {
+            resources[i] = resourceAllocatorService.allocateResourceForTask("task-" + i, 300);
+        }
         
-        resourceAllocatorService.releaseResource(r1.getResourceId());
-        resourceAllocatorService.releaseResource(r3.getResourceId());
+        // Release every other resource to create fragmentation
+        for (int i = 0; i < 10; i += 2) {
+            resourceAllocatorService.releaseResource(resources[i].getResourceId());
+        }
         
         boolean isFragmented = resourceAllocatorService.isMemoryFragmented();
         assertTrue(isFragmented, "Memory should be fragmented after alternating allocation/deallocation");
@@ -224,17 +227,15 @@ public class ResourceAllocatorServiceTest {
 
     @Test
     public void testMemoryPressureScenario() {
-        // Simulate high memory pressure
-        for (int i = 0; i < 10; i++) {
+        // Simulate high memory pressure - 5KB pool, allocate 4.5KB
+        for (int i = 0; i < 9; i++) {
             String taskId = "task-" + i;
-            for (int j = 0; j < 5; j++) {
-                resourceAllocatorService.allocateResourceForTask(taskId, 80);
-            }
+            resourceAllocatorService.allocateResourceForTask(taskId, 500); // 500 * 9 = 4500
         }
         
-        // Check available memory
+        // Check available memory - should have ~500 bytes left
         int availableMemory = memoryPoolManager.getTotalAvailableMemory();
-        assertTrue(availableMemory < 500, "Should have low available memory");
+        assertTrue(availableMemory < 600, "Should have low available memory");
         
         // Try to allocate when memory is scarce
         Resource resource = resourceAllocatorService.allocateResourceForTask("task-new", 1000);
