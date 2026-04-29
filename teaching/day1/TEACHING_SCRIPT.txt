@@ -1,0 +1,1032 @@
+================================================================
+  DAY 1 — COMPLETE TEACHING SCRIPT
+  System-Level Logic & Memory Mastery (C Focus)
+  
+  HOW TO USE THIS SCRIPT
+  ──────────────────────
+  • "SAY:"   → speak these words out loud
+  • "DO:"    → perform this action on screen  
+  • "ASK:"   → pause, point to a student, wait for answer
+  • "DRAW:"  → sketch on whiteboard / tablet
+  • "[WHY]"  → deeper explanation block, only if time allows
+  • "[CORNER]" → common mistake / trap — always cover these
+================================================================
+
+FILE ORDER
+──────────
+  1. s1_stack_vs_heap.c          (45 min)
+  2. s1_function_pointers.c      (45 min)
+  ──── BREAK (10 min) ────
+  3. s2_avl_tree.c               (60 min)
+  4. s2_thread_safe_queue.c      (60 min)
+  ──── BREAK (10 min) ────
+  5. s3_bit_hacks.c              (45 min)
+  6. s3_struct_alignment.c       (45 min)
+  ──── BREAK (10 min) ────
+  7. s4_custom_malloc.c          (120 min — timed lab)
+
+================================================================
+  FILE 1 OF 7 — s1_stack_vs_heap.c
+  Topic: Stack vs Heap, Pointer Arithmetic
+  Time: 45 minutes
+================================================================
+
+─── OPENING (5 min) ───────────────────────────────────────────
+
+SAY:
+  "Before we write a single line today, I want you to answer
+   one question. Don't think — just answer instinctively.
+   
+   You declare:  int x = 5;
+   
+   Where does that 5 live?"
+
+ASK: [Point to 3–4 students. Accept anything.]
+
+SAY:
+  "Most people say 'in RAM' and that's true but incomplete.
+   Your RAM is divided into regions that behave VERY differently.
+   Today you are going to SEE those regions. Not just read about
+   them — actually print their addresses and watch them."
+
+─── DRAW (5 min) ──────────────────────────────────────────────
+
+DRAW: (on whiteboard — draw this vertically)
+
+  HIGH ADDRESS  0xFFFFFFFF
+  ┌──────────────┐
+  │  STACK       │  ← grows DOWNWARD  (like a stack of plates)
+  │  local vars  │
+  │  function    │
+  │  parameters  │
+  ├──────────────┤  ← these two never meet in a healthy program
+  │   (gap)      │
+  ├──────────────┤
+  │  HEAP        │  ← grows UPWARD  (like water filling a tank)
+  │  malloc()    │
+  │  your arrays │
+  ├──────────────┤
+  │  BSS         │  (uninitialised globals)
+  │  Data        │  (initialised globals)
+  │  Text/Code   │  (your instructions)
+  └──────────────┘
+  LOW ADDRESS   0x00000000
+
+SAY:
+  "The stack and heap grow TOWARD each other from opposite ends.
+   That gap in the middle is the safe zone.
+   If they collide — stack overflow or heap corruption.
+   Your program dies, often with a segfault."
+
+─── METAPHOR: Stack = Cafeteria Trays ────────────────────────
+
+SAY:
+  "Here's the metaphor I want you to remember forever.
+   
+   The STACK is like the tray stack at a cafeteria.
+   You call a function → someone puts a tray on top.
+   When the function returns → that tray is REMOVED.
+   The variable on that tray?  Gone.  The memory is reused.
+   
+   The HEAP is like a storage room with a checkout counter.
+   You ask for storage (malloc) → you get a labelled box.
+   That box stays there until YOU return it (free).
+   Nobody else returns it for you.
+   Forget to return it → the room fills up → memory leak."
+
+─── CODE DEMO — Stage 1 (10 min) ─────────────────────────────
+
+DO: Open s1_stack_vs_heap.c
+
+SAY:
+  "Look at print_addresses(). I have two ints on the stack
+   and one int-array on the heap. We're going to print their
+   ACTUAL addresses in RAM right now."
+
+DO: gcc -Wall -o s1 s1_stack_vs_heap.c && ./s1
+
+SAY:
+  "Look at the numbers. What do you notice about stack vs heap?"
+
+ASK: [Wait for "stack is higher" or "bigger number"]
+
+SAY:
+  "Exactly. Stack addresses are LARGER because the stack started
+   at the top and grew downward. Heap started at the bottom.
+   
+   Now look at this line:
+     offset (b - a) = -4 bytes
+   
+   Negative! Because b was pushed AFTER a, so b is at a
+   LOWER address. Stack grows DOWN."
+
+[CORNER]
+SAY:
+  "Common mistake — never do this:
+
+     int *danger(void) {
+         int x = 42;
+         return &x;          // WRONG: returning a stack address
+     }
+
+   The moment danger() returns, that stack frame is destroyed.
+   x is gone. The pointer points at garbage. This is called a
+   'dangling pointer' and it's one of the most common C bugs.
+   
+   Heap pointers are safe to return because the data outlives
+   the function."
+
+─── CODE DEMO — Stage 2 (15 min) ─────────────────────────────
+
+SAY:
+  "Now let's build Stage 2.  Look at pointer_arithmetic_demo().
+   I have an array and a pointer ptr = arr.
+   
+   Key insight: ptr is just an address — a number.
+   Adding 1 to an int pointer does NOT add 1 byte.
+   It adds sizeof(int) bytes — usually 4.
+   
+   Why? Because 'one step forward in an int array' means
+   'skip over one int worth of bytes'."
+
+DRAW:
+  arr → [ 10 | 20 | 30 | 40 | 50 ]
+           ↑         ↑
+         ptr+0     ptr+2
+         addr 100  addr 108   (each int = 4 bytes)
+
+SAY:
+  "Fill the TODO. Print *(ptr+i) and i * sizeof(int)."
+
+DO: [Live-code with students calling out the answers]
+
+  for (int i = 0; i < n; i++) {
+      printf("arr[%d] = %d  @ base+%zu\n",
+             i, *(ptr + i), i * sizeof(int));
+      sum += *(ptr + i);
+  }
+  printf("Sum via pointer walk = %d\n", sum);
+
+DO: Recompile and run.
+
+SAY:
+  "The output shows BYTE OFFSETS: 0, 4, 8, 12, 16.
+   This is why C is called 'portable assembly' — you can
+   see the actual memory layout from your code."
+
+[WHY]
+SAY:
+  "Why does this matter in competitive coding and interviews?
+   
+   When you write arr[i] the compiler secretly does:
+     *(arr + i)
+   Every array access IS pointer arithmetic under the hood.
+   When you understand this you can:
+   1. Walk structs byte by byte (important for protocols)
+   2. Understand why arr[i] and i[arr] are IDENTICAL in C
+   3. Debug memory corruption by inspecting raw addresses"
+
+─── Stage 3 Demo (5 min) ──────────────────────────────────────
+
+SAY:
+  "Stage 3 shows consecutive malloc() calls.
+   Uncomment the block. Look at the deltas between allocations.
+   They're consistent — the heap allocator is giving us
+   sequentially higher addresses. Heap grows UP."
+
+DO: Uncomment Stage 3 block, recompile, run.
+
+SAY:
+  "And the last line says 'Freed all allocations — no leaks.'
+   That's not automatic — we called free() for each pointer.
+   Remove one free() call and run Valgrind later — you'll see
+   exactly one leak reported."
+
+================================================================
+  FILE 2 OF 7 — s1_function_pointers.c
+  Topic: Callbacks & State Machines
+  Time: 45 minutes
+================================================================
+
+─── OPENING (5 min) ───────────────────────────────────────────
+
+SAY:
+  "Quick question. In Java you've used Comparator.compare().
+   In Python you've passed a key= function to sorted().
+   
+   How does that actually work at the machine level?
+   How does a function ACCEPT another function as a parameter?
+   
+   In C there is no magic. You literally store the address of
+   a function in a variable. That variable is a function pointer."
+
+─── SYNTAX EXPLANATION (10 min) ──────────────────────────────
+
+DO: Open s1_function_pointers.c
+
+SAY:
+  "Look at Stage 1. The syntax trips everyone up so let's
+   decode it step by step.
+   
+     int (*operation)(int, int);
+   
+   Read it from the INSIDE OUT:
+     *operation          → 'operation is a pointer'
+     (*operation)        → parentheses bind the * to the name
+     int (*operation)    → 'to something that returns int'
+     int (*operation)(int, int) → 'and takes two int params'
+   
+   The parentheses around *name are MANDATORY.
+   Without them:
+     int *operation(int, int);   ← means 'function that returns int*'
+   NOT what we want."
+
+DRAW:
+  int   (*operation)  (int, int)
+   │         │              │
+   │         │              └── parameter types
+   │         └── pointer name
+   └── return type
+
+[CORNER]
+SAY:
+  "The number one mistake: forgetting the parentheses.
+   Write it wrong and the compiler either errors or silently
+   does something different.
+   
+   Memory trick: if you see (*name) — it's a function pointer.
+   Always."
+
+─── STAGE 1 RUN (5 min) ───────────────────────────────────────
+
+DO: gcc -Wall -o s1fp s1_function_pointers.c && ./s1fp
+
+SAY:
+  "It prints 7, -1, 12 because we reassigned 'operation'
+   three times to different functions.
+   The SAME call syntax — operation(3,4) — invokes
+   different code depending on which address is stored.
+   
+   This is runtime polymorphism in C. No virtual table,
+   no vtable overhead — just a pointer."
+
+─── STAGE 2 LIVE CODING (15 min) ──────────────────────────────
+
+SAY:
+  "Stage 2: we write a sort that accepts a comparator.
+   This is EXACTLY what the C standard library qsort does.
+   
+   First, uncomment the typedef:
+     typedef int (*Comparator)(int, int);
+   
+   This gives the type a NAME so we don't have to write
+   the full pointer syntax every time we use it."
+
+DO: [Walk students through filling TODOs]
+
+SAY:
+  "cmp_asc: return a - b.
+   If a < b → negative → 'a should come before b' → swap not needed.
+   If a > b → positive → 'a should come after b' → swap.
+   
+   cmp_desc: return b - a. Simple mirror."
+
+  "In bubble_sort, the comparator decides the swap direction:
+     if (cmp(arr[j], arr[j+1]) > 0)  → swap
+   
+   When we pass cmp_asc → sorts ascending.
+   When we pass cmp_desc → sorts descending.
+   SAME sort function, different behaviour. That's the callback
+   pattern."
+
+DO: Fill, compile, run. Show output.
+
+[CORNER]
+SAY:
+  "Why not just write two sort functions — one asc, one desc?
+   You could for 2. What about 20 sort criteria?
+   Real systems sort by name, age, salary, score, date — all
+   using the SAME underlying sort. The callback pattern scales.
+   
+   In Java this is Comparator<T>.
+   In Python this is key=lambda x: ...
+   In C++ this is std::sort with a lambda.
+   ALL of them are function pointers with nicer syntax."
+
+─── STAGE 3 STATE MACHINE (10 min) ───────────────────────────
+
+SAY:
+  "Stage 3 is a concept used in compilers, network protocols,
+   game engines, and embedded firmware: the state machine.
+   
+   Instead of a big if-else or switch, we store one function
+   per state in an ARRAY. The current state is an index.
+   To transition, we just change the index.
+   
+   Watch how clean this is."
+
+DO: Uncomment Stage 3 block.
+
+SAY:
+  "The jump table:
+     StateHandler table[NUM_STATES] = {
+         handle_idle,
+         handle_has_coin,
+         handle_dispensing
+     };
+   
+   table[IDLE]       is the address of handle_idle.
+   table[HAS_COIN]   is the address of handle_has_coin.
+   
+   The loop:
+     current = table[current]();
+   
+   Calls the current handler, which returns the NEXT state.
+   Adding a new state = add one function + one entry.
+   No if-else chain to modify. Open/Closed principle in C."
+
+DO: Compile, run. Show the state transition output.
+
+SAY:
+  "Notice: the loop ran 4 times but only 3 states exist.
+   It cycled back to IDLE. That's why vending machines always
+   reset after dispensing. Same code, same table."
+
+================================================================
+  FILE 3 OF 7 — s2_avl_tree.c
+  Topic: Self-Balancing AVL Tree
+  Time: 60 minutes
+================================================================
+
+─── OPENING — WHY BALANCE MATTERS (10 min) ───────────────────
+
+SAY:
+  "Let me show you something first. Don't open the file yet."
+
+DO: Draw on board:
+
+  Insert: 1, 2, 3, 4, 5 into a plain BST
+
+       1
+        \
+         2
+          \
+           3
+            \
+             4
+              \
+               5
+
+SAY:
+  "This is a valid Binary SEARCH Tree.
+   But searching for 5 requires 5 comparisons — O(n).
+   It's just a linked list pretending to be a tree.
+   
+   Why does this happen? Because we never checked balance.
+   The BST property (left < root < right) is maintained.
+   But the HEIGHT property is violated.
+   
+   AVL adds one rule: at every node,
+     |height(left subtree) - height(right subtree)| ≤ 1
+   
+   This guarantees the tree stays O(log n)."
+
+─── STAGE 1 LIVE CODING (15 min) ─────────────────────────────
+
+DO: Open s2_avl_tree.c
+
+SAY:
+  "Stage 1 is a plain BST. Fill bst_insert together.
+   It's two recursive calls and a return."
+
+DO: [Students call out — fill it live]
+
+  Node *bst_insert(Node *root, int data) {
+      if (root == NULL) return new_node(data);
+      if (data < root->data)
+          root->left  = bst_insert(root->left, data);
+      else if (data > root->data)
+          root->right = bst_insert(root->right, data);
+      return root;
+  }
+
+DO: Compile, run. Show "10 20 25 30 40" output.
+
+SAY:
+  "Sorted output proves the BST property is correct.
+   But this tree is balanced by LUCK — we inserted 30 first.
+   Insert 10, 20, 30 in order and watch what happens."
+
+DO: Change values[] to {10, 20, 30}, run.
+
+SAY:
+  "Root is 10. That's already wrong for a balanced tree.
+   Stage 3 will fix this. But first — Stage 2."
+
+─── STAGE 2 BALANCE FACTOR (10 min) ──────────────────────────
+
+SAY:
+  "Stage 2: add update_height(root) before the return in
+   bst_insert and fill inorder_with_bf.
+   
+   Height of a leaf = 0. Height of NULL = -1.
+   That -1 for NULL is a sentinel — it makes the formula
+   for leaf height work: 1 + max(-1, -1) = 0. Elegant."
+
+DRAW:
+       30 (h=2, BF=+1)
+      /  \
+    20    40 (h=0, BF=0)
+   (h=1, BF=+1)
+   /  \
+  10   25 (both h=0, BF=0)
+
+SAY:
+  "BF = height(left) - height(right).
+   Positive = left-heavy. Negative = right-heavy.
+   |BF| > 1 → tree is unbalanced → rotate."
+
+─── STAGE 3 ROTATIONS (20 min) ───────────────────────────────
+
+SAY:
+  "There are four cases. Draw each one.
+   The key insight: a rotation changes who is the LOCAL root
+   but PRESERVES the BST ordering property."
+
+DRAW: Right Rotation (Left-Left case)
+
+  Before:          After rotate_right(y):
+  
+      y                 x
+     / \               / \
+    x   C     →       A   y
+   / \                   / \
+  A   B                 B   C
+
+SAY:
+  "The invariant check:
+   Before: A < x < B < y < C   (BST property)
+   After:  A < x < B < y < C   (SAME — property preserved)
+   
+   We just changed the shape, not the ordering.
+   
+   When do we use right rotation? When BF > +1 (left heavy)
+   AND the left child is also left-heavy (BF >= 0).
+   That's the Left-Left case."
+
+SAY:
+  "Left rotation is the mirror image. Left-Right and Right-Left
+   are double rotations — first fix the child, then the node.
+   Uncomment avl_insert and fill the four cases."
+
+DO: [Walk through filling avl_insert together]
+DO: Run with {10, 20, 30} — show root is now 20.
+
+[CORNER]
+SAY:
+  "Critical: update height of y BEFORE x in rotate_right.
+   y is now the CHILD. If you update x first, x uses the
+   old height of y and gets the wrong value.
+   
+   Order: update the node that went DOWN first,
+   then update the node that went UP."
+
+SAY:
+  "Final check: insert 1 through 7 in order.
+   Without AVL: height=6 (linked list).
+   With AVL: height=2. That's the O(log n) guarantee."
+
+================================================================
+  FILE 4 OF 7 — s2_thread_safe_queue.c
+  Topic: Thread-Safe Queue with Mutex & Condition Variables
+  Time: 60 minutes
+================================================================
+
+─── OPENING — THE RACE CONDITION (10 min) ────────────────────
+
+SAY:
+  "If you've ever seen a bank balance go wrong or a ticket
+   booking site oversell seats — you've seen a race condition.
+   
+   Let me show you what a race condition LOOKS LIKE in code.
+   Imagine two threads BOTH run this at the same time:"
+
+DRAW:
+  Thread A                Thread B
+  ────────                ────────
+  read q->count → 3      read q->count → 3
+  count = count + 1       count = count + 1
+  write 4                 write 4    ← BOTH write 4!
+                                        expected 5, got 4
+
+SAY:
+  "Both threads read the same old value before either writes.
+   One increment is LOST. This is a race condition.
+   
+   The fix: a MUTEX (Mutual Exclusion lock).
+   Only ONE thread can hold the mutex at a time.
+   The other thread BLOCKS — waits — until the lock is released."
+
+─── STAGE 1 LIVE CODING (15 min) ─────────────────────────────
+
+DO: Open s2_thread_safe_queue.c
+
+SAY:
+  "Stage 1: circular buffer queue. Fill queue_push and queue_pop.
+   The key is the modulo wrap:
+     tail = (tail + 1) % MAX_SIZE
+   
+   This turns the linear array into a ring.
+   head chases tail around the ring."
+
+DRAW:
+  Index:  0    1    2    3    4
+  Data: [ 10 | 20 | 30 |    |    ]
+                         ↑         ↑
+                        tail     head (after 2 pops)
+
+DO: Fill both functions, compile, run Stage 1.
+
+─── STAGE 2 MUTEX (15 min) ────────────────────────────────────
+
+SAY:
+  "Stage 2 wraps push/pop with mutex lock/unlock.
+   Fill safe_push and safe_pop — it's literally two lines
+   around the existing call."
+
+DO: Fill safe_push:
+  pthread_mutex_lock(&q->lock);
+  int result = queue_push(q, value);
+  pthread_mutex_unlock(&q->lock);
+  return result;
+
+SAY:
+  "Question: what happens if queue_push panics or crashes
+   between lock and unlock?
+   
+   The mutex stays LOCKED FOREVER. Every other thread
+   that tries to lock will block forever.
+   That's called a deadlock. In production code you'd use
+   a scoped lock or error handling.
+   
+   C doesn't have RAII like C++. You must always manually
+   unlock. This is why Go, Rust, Java have safer primitives."
+
+[CORNER]
+SAY:
+  "The #1 mutex mistake: locking twice from the same thread.
+   Most mutexes are not reentrant by default.
+   Thread A locks → Thread A tries to lock again → deadlock.
+   If you need reentrancy, use PTHREAD_MUTEX_RECURSIVE."
+
+─── STAGE 3 PRODUCER/CONSUMER (15 min) ───────────────────────
+
+SAY:
+  "Condition variables solve a different problem.
+   Mutex: ensures mutual exclusion.
+   Condition variable: lets a thread SLEEP until a condition
+   is true, instead of busy-spinning (wasting CPU).
+   
+   Consumer shouldn't burn CPU checking 'is queue empty?'
+   in a loop. Instead:
+     'Queue is empty? SLEEP until someone signals me.'
+   
+   That signal comes from the producer after pushing."
+
+DO: Uncomment Stage 3 block. Walk through producer() and consumer().
+
+SAY:
+  "Notice the pattern in consumer:
+     pthread_mutex_lock(&q->lock);
+     while (q->count == 0)
+         pthread_cond_wait(&q->not_empty, &q->lock);  ← SLEEPS
+     // ... pop ...
+     pthread_mutex_unlock(&q->lock);
+   
+   pthread_cond_wait atomically:
+     1. Releases the mutex (so producer can push)
+     2. Puts thread to sleep
+   
+   When woken up it atomically:
+     1. Reacquires the mutex
+     2. Returns
+   
+   Why 'while' instead of 'if'?
+   Spurious wakeups. The OS can wake a thread for no reason.
+   Always recheck the condition after waking."
+
+DO: Compile with -pthread, run. Show interleaved push/pop output.
+
+================================================================
+  FILE 5 OF 7 — s3_bit_hacks.c
+  Topic: Bit Manipulation for O(1) Operations
+  Time: 45 minutes
+================================================================
+
+─── OPENING — WHY BITS? (5 min) ──────────────────────────────
+
+SAY:
+  "At the hardware level everything is bits.
+   The CPU has native instructions for AND, OR, XOR, SHIFT.
+   These are single-cycle operations — faster than multiply,
+   divide, or branching.
+   
+   In competitive coding these tricks can turn a TLE
+   (Time Limit Exceeded) into an AC (Accepted)."
+
+─── STAGE 1 — READING THE TRICKS (10 min) ────────────────────
+
+DO: Open s3_bit_hacks.c, run Stage 1 as-is.
+
+SAY:
+  "Let me explain each trick before you implement Stage 2.
+   
+   IS POWER OF TWO: n & (n-1) == 0
+   
+   Powers of two in binary:
+     1  = 0001
+     2  = 0010
+     4  = 0100
+     8  = 1000
+   
+   They all have EXACTLY ONE bit set.
+   
+   n-1 flips all bits from that single bit downward:
+     8   = 1000
+     7   = 0111
+     8&7 = 0000  → zero → IS a power of two
+   
+     6   = 0110
+     5   = 0101
+     6&5 = 0100  → non-zero → NOT a power of two"
+
+DRAW: (show binary for 8 and 7 side by side)
+
+SAY:
+  "XOR SWAP: a^=b; b^=a; a^=b;
+   
+   Memory trick: XOR with itself is always 0. (x^x = 0)
+   XOR with 0 is identity. (x^0 = x)
+   
+   Step 1: a = a^b      (a now holds 'mixture')
+   Step 2: b = b^(a^b) = b^a^b = a   (b now holds original a)
+   Step 3: a = (a^b)^a = b            (a now holds original b)
+   
+   No temporary variable, no memory read. Used in embedded
+   systems where registers are scarce."
+
+[CORNER]
+SAY:
+  "The classic interview trap: what breaks XOR swap?
+   
+     int x = 5;
+     xor_swap(&x, &x);   // same variable!
+   
+   Step 1: x = x^x = 0  (you just zeroed x!)
+   Step 2: x = x^0 = 0
+   Step 3: x = 0^0 = 0
+   
+   Result: x = 0. You destroyed the value.
+   Always check: if (a != b) before XOR swapping."
+
+─── STAGE 2 LIVE CODING (20 min) ─────────────────────────────
+
+SAY:
+  "Now fill the four TODOs. I'll give a hint for each."
+
+  "count_set_bits: Brian Kernighan's algorithm.
+   n & (n-1) clears the LOWEST set bit each time.
+   Count how many times until n becomes zero.
+   That count = number of set bits."
+
+  "is_even: the LSB (bit 0) is 1 for odd, 0 for even.
+   So: return !(n & 1)  or return (n & 1) == 0"
+
+  "abs_without_branch: right-shift a negative int fills with 1s
+   (arithmetic shift). So:
+     mask = n >> 31   → 0x00000000 if positive
+                      → 0xFFFFFFFF if negative (all 1s = -1 in two's complement)
+     (n + mask) ^ mask:
+       if positive: (n+0)^0 = n     (unchanged)
+       if negative: (n+(-1))^(-1)   = ~(n-1) = -n  (absolute value)"
+
+  "toggle_nth_bit: XOR with (1 << n).
+     1 << 1 = 0b010
+     5      = 0b101
+     5^2    = 0b111 = 7   ✓"
+
+DO: Fill, compile, run. Verify against expected output.
+
+─── STAGE 3 VISUAL TRACE (10 min) ────────────────────────────
+
+DO: Uncomment Stage 3, run.
+
+SAY:
+  "The visual trace shows EXACTLY which bit gets cleared at each
+   step of Brian Kernighan. This is how you debug bit code —
+   print the binary at each intermediate step.
+   The print_binary utility we have does this."
+
+================================================================
+  FILE 6 OF 7 — s3_struct_alignment.c
+  Topic: Structure Padding & Cache Performance
+  Time: 45 minutes
+================================================================
+
+─── OPENING — THE SURPRISE (5 min) ───────────────────────────
+
+SAY:
+  "I'm going to show you something that surprises most people.
+   
+   How many bytes does this struct take?
+     struct { char c; int i; double d; };
+   
+   char = 1, int = 4, double = 8.  Total = 13?"
+
+ASK: [Show of hands for 13]
+
+SAY:
+  "Run the program and find out."
+
+DO: Open s3_struct_alignment.c, compile, run Stage 1.
+
+SAY:
+  "16. Not 13.
+   Three 'ghost bytes' were inserted by the compiler.
+   Why? Because your CPU is alignment-obsessed."
+
+─── WHY ALIGNMENT EXISTS (10 min) ────────────────────────────
+
+DRAW:
+  Memory bus width: 4 bytes  (32-bit CPU)
+
+  Well-aligned int at address 4:
+  ┌────┬────┬────┬────┐
+  │ 0  │ 1  │ 2  │ 3  │  ← one read gets the whole int  ✓
+  └────┴────┴────┴────┘
+
+  Misaligned int at address 1:
+  ┌────┬────┬────┬────┬────┬────┬────┬────┐
+  │ 0  │[1  │ 2  │ 3  │ 4] │    │    │    │
+  └────┴────┴────┴────┴────┴────┴────┴────┘
+     Need TWO reads + a shift to reassemble!  (2x slower)
+
+SAY:
+  "The compiler inserts padding bytes to ensure every field
+   starts at an address that is a multiple of its size:
+   
+   char  → any address     (alignment 1)
+   short → even address    (alignment 2)
+   int   → %4 == 0         (alignment 4)
+   double→ %8 == 0         (alignment 8)
+   
+   So after the 1-byte char, the compiler adds 3 padding bytes
+   to bring the int to a 4-byte aligned address."
+
+─── METAPHOR: Padding = Reserved Parking Spots ───────────────
+
+SAY:
+  "Think of memory like a parking lot where each type of car
+   has specific spot requirements:
+   
+   Motorcycles (char):  any spot
+   Cars (int):          need to start at row 4, 8, 12... (4-aligned)
+   Trucks (double):     need rows 8, 16, 24... (8-aligned)
+   
+   The compiler is the parking attendant. It leaves empty spots
+   between your variables to put each type in the right row.
+   Those empty spots are padding."
+
+─── STAGE 2 PREDICTION EXERCISE (10 min) ─────────────────────
+
+SAY:
+  "Stage 2 is a prediction exercise. Look at MysteryA and
+   MysteryB. On paper, draw the layout and predict the size
+   BEFORE running."
+
+DO: Give students 3 minutes to work on paper.
+
+ASK: What is sizeof(MysteryA)?  [Answer: 24]
+     What is sizeof(MysteryB)?  [Answer: 16]
+
+SAY:
+  "MysteryA:
+     char a  (1) + char b (1) + padding(2) + int c(4) = 8
+     char d  (1) + padding(7) + double e(8) = 16
+     Total = 24
+   
+   MysteryB:
+     double e(8) + int c(4) + char a(1) + char b(1) + char d(1) + padding(1) = 16
+   
+   Same 5 fields. 8 bytes difference just from ordering.
+   In a system with 1 million structs: 8 MB wasted vs saved."
+
+─── STAGE 3 CACHE LINE (10 min) ──────────────────────────────
+
+SAY:
+  "Stage 3: cache lines. A CPU cache loads 64 bytes at a time.
+   If your struct is 8 bytes, 8 structs load in one cache fetch.
+   If your struct is 72 bytes, EACH struct straddles two cache
+   lines — double the cache traffic.
+   
+   In hot loops (sorting, searching, ML inference) this
+   difference can be 3–10x slower."
+
+DO: Uncomment Stage 3, run.
+
+SAY:
+  "Design rule: for performance-critical structs,
+   keep size ≤ 64 bytes (one cache line).
+   The print_rules() function at the end summarises this."
+
+================================================================
+  FILE 7 OF 7 — s4_custom_malloc.c
+  Topic: Custom malloc Simulator (Timed Lab — 120 min)
+  Time: 2 hours
+================================================================
+
+─── BRIEFING (10 min) ─────────────────────────────────────────
+
+SAY:
+  "This is the final challenge of Day 1. It's timed.
+   You are going to build the core of a memory allocator —
+   the same algorithm that runs inside malloc() in your C runtime.
+   
+   This is also the exact algorithm we built in Java for the
+   Spring Boot project's MemoryPoolManager. Today you'll build
+   it in raw C, from scratch, with no library help."
+
+SAY:
+  "The approach: a static byte array is your 'fake heap'.
+   You manage a linked list of block headers.
+   Each header says: how big is this block, is it free, 
+   where is the next block.
+   
+   malloc → find a free block, split if needed, mark allocated.
+   free   → mark freed, merge adjacent free blocks (coalesce)."
+
+─── METAPHOR: Hotel Room Manager ─────────────────────────────
+
+SAY:
+  "Your allocator is a hotel manager.
+   The byte array is a corridor of rooms.
+   Each room has a sign on the door (the header): size, occupied/vacant.
+   
+   malloc(40) = 'Give me 40 sq ft of room.'
+   You walk the corridor, find the first vacant room big enough,
+   split it if it's oversized, hand over the key.
+   
+   free(ptr) = guest checks out, room marked vacant.
+   Coalescing = if room 3 and room 4 are both vacant,
+   knock down the dividing wall → one big room."
+
+─── STAGE 1 LIVE CODING (30 min) ─────────────────────────────
+
+DO: Open s4_custom_malloc.c
+
+SAY:
+  "pool_init sets up ONE free block spanning the whole pool.
+   Three lines — fill them."
+
+DO: [Students fill — pool_start->size, free=1, next=NULL]
+
+SAY:
+  "my_malloc: First Fit algorithm.
+   Walk the list, find the first free block with size >= requested.
+   
+   The split: if the block is much bigger than needed, split it.
+   'Much bigger' means: bigger by at least HEADER_SIZE + 1 byte.
+   Why +1? Because a 0-byte user block is useless."
+
+DRAW:
+  Before split:
+  ┌────────────┬──────────────────────────────────┐
+  │ Header: 200│       200 bytes free data        │
+  └────────────┴──────────────────────────────────┘
+
+  After malloc(40):
+  ┌────────────┬──────────┬────────────┬────────────────┐
+  │ Header: 40 │ 40 bytes │ Header: 152│ 152 bytes free │
+  │ (allocated)│ (yours)  │ (free)     │                │
+  └────────────┴──────────┴────────────┴────────────────┘
+  Note: 200 - 40 - HEADER_SIZE(8) = 152
+
+DO: Fill my_malloc. Compile, run. Show 3 OK + 1 NULL.
+
+─── STAGE 2 FREE + COALESCE (30 min) ─────────────────────────
+
+SAY:
+  "my_free: the pointer the user gives us points to user DATA,
+   not the header. The header is BEHIND it.
+   
+   Header is at address: (BlockHeader*)ptr - 1
+   
+   This is the same trick as array[-1] — pointer arithmetic
+   going backwards."
+
+DRAW:
+  pool memory:
+  [ Header ][ user data... ]
+  ↑                         
+  header = (BlockHeader*)ptr - 1
+
+DO: Fill my_free — mark free, then walk and coalesce.
+
+SAY:
+  "Coalesce: if curr is free AND curr->next is free →
+   absorb next: curr->size += HEADER_SIZE + curr->next->size
+   Set curr->next = curr->next->next
+   
+   Don't advance curr! The merged block might be adjacent to
+   ANOTHER free block. Keep checking from the same position."
+
+DO: Run after two frees. Show blocks merging in print_pool output.
+
+[CORNER]
+SAY:
+  "What happens if you call free() on a pointer you already freed?
+   This is called a 'double free'. In our simple allocator:
+   the block gets marked free twice — harmless here.
+   In glibc malloc: it can corrupt the free list, opening a
+   security vulnerability (heap overflow attack vector).
+   
+   This is why modern allocators detect double-free and abort."
+
+─── STAGE 3 FRAGMENTATION (20 min) ───────────────────────────
+
+SAY:
+  "Fragmentation is the enemy of long-running servers.
+   You have 100 MB free but it's in 1000 tiny chunks.
+   A request for 1 MB fails even though total free is >100 MB.
+   
+   External fragmentation formula:
+     (total_free - largest_free_block) / total_free * 100%
+   
+   0% = one big free block (perfect)
+   100% = free memory is completely scattered (worst case)"
+
+DO: Uncomment Stage 3 block, run. Show fragmentation %.
+
+SAY:
+  "Our defrag just runs coalesce again — it works here because
+   we freed contiguous blocks.
+   
+   Real defrag (e.g., Java GC Mark-Compact):
+   1. Mark all live objects
+   2. Copy them to the START of the heap (compaction)
+   3. Update all pointers to the new locations
+   
+   Step 3 is the hard part. Pointers in the live objects
+   point to each other — they all need updating.
+   This is why the JVM needs pause time for full GC."
+
+─── WRAP-UP (10 min) ──────────────────────────────────────────
+
+SAY:
+  "You've now built, from first principles:
+   
+   1. Memory regions you can SEE (stack vs heap addresses)
+   2. Function pointers → callbacks → state machines
+   3. A self-balancing tree that guarantees O(log n)
+   4. A thread-safe queue with mutex + condition variables
+   5. O(1) bit tricks used in real compilers and kernels
+   6. Struct layout optimisation for cache performance
+   7. A working malloc/free simulator
+   
+   The Spring Boot project's MemoryPoolManager, 
+   CpuResourceSimulator, and TaskStatusManager 
+   are all doing these SAME things — in Java, with
+   ReadWriteLock instead of mutex, ArrayList instead
+   of linked list, and bit fields for status flags.
+   
+   When you see code like:
+     status |= STATUS_RUNNING;    // set bit
+     status &= ~STATUS_PENDING;   // clear bit
+   
+   You now know EXACTLY what that does at the hardware level.
+   That's what Day 1 was for."
+
+─── COMMON QUESTIONS ──────────────────────────────────────────
+
+Q: "Why doesn't Java have these problems?"
+A: "Java's GC manages the heap for you. It runs malloc/free
+    internally and moves objects to defragment. The cost is
+    GC pause time. C gives you control, Java gives you safety.
+    Systems programmers need both perspectives."
+
+Q: "What is Valgrind?"
+A: "A tool that instruments your program to detect every
+    malloc without a matching free, every read of freed memory,
+    and every buffer overflow. Run:
+      valgrind --leak-check=full ./s4
+    It will show you exactly which line the leak came from."
+
+Q: "When would I actually use function pointers?"
+A: "Device driver callbacks, plugin architectures, qsort,
+    bsearch, signal handlers, event loops (libuv/nginx).
+    Every time you pass a function as a parameter — that's
+    a function pointer."
+
+================================================================
+  END OF DAY 1 SCRIPT
+================================================================
